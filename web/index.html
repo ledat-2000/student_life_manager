@@ -36,6 +36,24 @@
 
   <title>Student Life Manager</title>
   <link rel="manifest" href="manifest.json">
+
+  <script>
+    // Tự động xóa toàn bộ Service Worker và Cache cũ để luôn tải bản mới nhất
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(registrations) {
+        for(let registration of registrations) {
+          registration.unregister();
+        }
+      });
+    }
+    if ('caches' in window) {
+      caches.keys().then(function(names) {
+        for (let name of names) {
+          caches.delete(name);
+        }
+      });
+    }
+  </script>
 </head>
 <body>
   <!--
