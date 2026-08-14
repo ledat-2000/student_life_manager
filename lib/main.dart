@@ -5,7 +5,6 @@ import 'screens/wallet_screen.dart';
 import 'screens/study_screen.dart';
 import 'screens/health_screen.dart';
 import 'screens/auth_screen.dart';
-import 'services/auth_service.dart';
 
 void main() {
   runApp(const StudentLifeManagerApp());
@@ -20,48 +19,18 @@ class StudentLifeManagerApp extends StatelessWidget {
       title: 'Student Life Manager',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const RootGate(),
+      // LUÔN LUÔN BẮT ĐẦU BẰNG MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ
+      home: Builder(
+        builder: (context) => AuthScreen(
+          onLoginSuccess: () {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const MainNavigator()),
+            );
+          },
+        ),
+      ),
     );
-  }
-}
-
-class RootGate extends StatefulWidget {
-  const RootGate({Key? key}) : super(key: key);
-
-  @override
-  _RootGateState createState() => _RootGateState();
-}
-
-class _RootGateState extends State<RootGate> {
-  final AuthService _authService = AuthService();
-
-  @override
-  void initState() {
-    super.initState();
-    _authService.addListener(_onAuthChanged);
-  }
-
-  @override
-  void dispose() {
-    _authService.removeListener(_onAuthChanged);
-    super.dispose();
-  }
-
-  void _onAuthChanged() {
-    setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_authService.isLoggedIn) {
-      return AuthScreen(
-        onLoginSuccess: () {
-          setState(() {});
-        },
-      );
-    }
-
-    return const MainNavigator();
   }
 }
 
