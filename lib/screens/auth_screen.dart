@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../main.dart';
 import 'onboarding_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -66,10 +67,15 @@ class _AuthScreenState extends State<AuthScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => OnboardingScreen(
+            builder: (ctx) => OnboardingScreen(
               onCompleted: () {
                 _authService.setOnboarded(true);
-                widget.onLoginSuccess();
+                // Navigate trực tiếp về MainNavigator từ context của OnboardingScreen
+                Navigator.pushAndRemoveUntil(
+                  ctx,
+                  MaterialPageRoute(builder: (_) => const MainNavigator()),
+                  (route) => false,
+                );
               },
             ),
           ),

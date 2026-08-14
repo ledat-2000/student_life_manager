@@ -3,9 +3,8 @@ import '../utils/health_calculator.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onCompleted;
-  const OnboardingScreen({Key? key, required onCompleted})
-      : onCompleted = onCompleted,
-        super(key: key);
+  const OnboardingScreen({Key? key, required this.onCompleted})
+      : super(key: key);
 
   @override
   _OnboardingScreenState createState() => _OnboardingScreenState();
@@ -14,6 +13,10 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
+  final int _totalPages = 4; // Welcome, Currency, Body Data, Goals
+
+  // Currency selection
+  String _selectedCurrency = 'TWD'; // Default TWD vì user đang ở Đài Loan
 
   // Data state
   double _height = 170;
@@ -22,7 +25,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _isMale = true;
   String _healthCondition = 'Bình thường';
   String _weightGoal = 'maintain'; // lose, maintain, gain
-  double _monthlyBudget = 3000000;
+  double _monthlyBudget = 30000;
+  final TextEditingController _budgetController = TextEditingController(text: '30000');
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _budgetController.dispose();
+    super.dispose();
+  }
+
+  String get _currencySymbol => _selectedCurrency == 'VND' ? 'đ' : 'NT\$';
+  String get _currencyLabel => _selectedCurrency == 'VND' ? 'VNĐ' : 'NT\$ (TWD)';
+  String get _budgetHint => _selectedCurrency == 'VND' ? '3.000.000' : '30.000';
+
+  void _onNextOrFinish() {
+    if (_currentPage < _totalPages - 1) {
+      _pageController.nextPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    } else {
+      // Hoàn thành Onboarding -> về MainNavigator
+      widget.onCompleted();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +61,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Padding(
               padding: const EdgeInsets.all(20.0),
               child: Row(
-                children: List.generate(3, (index) {
+                children: List.generate(_totalPages, (index) {
                   return Expanded(
                     child: Container(
                       margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -57,6 +84,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   _buildWelcomePage(),
+                  _buildCurrencyPage(),
                   _buildBodyDataPage(),
                   _buildGoalsPage(),
                 ],
@@ -81,16 +109,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   else
                     const SizedBox.shrink(),
                   ElevatedButton(
-                    onPressed: () {
-                      if (_currentPage < 2) {
-                        _pageController.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      } else {
-                        widget.onCompleted();
-                      }
-                    },
+                    onPressed: _onNextOrFinish,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).primaryColor,
                       foregroundColor: Colors.black,
@@ -98,7 +117,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: Text(
-                      _currentPage == 2 ? 'Bắt đầu trải nghiệm 🎉' : 'Tiếp tục',
+                      _currentPage == _totalPages - 1 ? 'Bắt đầu trải nghiệm 🎉' : 'Tiếp tục',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -120,7 +139,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Theme.of(context).primaryColor.withOpacity(0.1),
+              color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(Icons.rocket_launch, size: 72, color: Theme.of(context).primaryColor),
@@ -138,6 +157,125 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             textAlign: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCurrencyPage() {
+    return Padding(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.currency_exchange, size: 64, color: Colors.amber),
+          ),
+          const SizedBox(height: 28),
+          Text(
+            'Bạn đang dùng loại tiền nào? 💰',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 22, fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Chọn đơn vị tiền tệ phù hợp với nơi bạn đang sinh sống.',
+            style: TextStyle(color: Colors.white54, fontSize: 14),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 32),
+          
+          // Lựa chọn VND
+          _buildCurrencyOption(
+            currencyCode: 'VND',
+            flag: '🇻🇳',
+            name: 'Tiền Việt Nam (VNĐ)',
+            description: 'Đồng Việt Nam - ₫',
+            example: 'VD: 3.000.000 đ/tháng',
+          ),
+          const SizedBox(height: 16),
+          
+          // Lựa chọn TWD
+          _buildCurrencyOption(
+            currencyCode: 'TWD',
+            flag: '🇹🇼',
+            name: 'Tiền Đài Loan (NT\$)',
+            description: 'Tân Đài tệ - NT\$',
+            example: 'VD: 30.000 NT\$/tháng',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrencyOption({
+    required String currencyCode,
+    required String flag,
+    required String name,
+    required String description,
+    required String example,
+  }) {
+    final isSelected = _selectedCurrency == currencyCode;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedCurrency = currencyCode;
+          if (currencyCode == 'VND') {
+            _monthlyBudget = 3000000;
+            _budgetController.text = '3000000';
+          } else {
+            _monthlyBudget = 30000;
+            _budgetController.text = '30000';
+          }
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).primaryColor.withValues(alpha: 0.12)
+              : Colors.white.withValues(alpha: 0.04),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? Theme.of(context).primaryColor
+                : Colors.white24,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Text(flag, style: const TextStyle(fontSize: 36)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: isSelected ? Theme.of(context).primaryColor : Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(description, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                  Text(example, style: TextStyle(color: Colors.white38, fontSize: 11)),
+                ],
+              ),
+            ),
+            if (isSelected)
+              Icon(Icons.check_circle, color: Theme.of(context).primaryColor, size: 28)
+            else
+              const Icon(Icons.circle_outlined, color: Colors.white24, size: 28),
+          ],
+        ),
       ),
     );
   }
@@ -208,7 +346,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           TextField(
             decoration: const InputDecoration(
               labelText: 'Bệnh nền / Ghi chú sức khỏe (nếu có)',
-              hintText: 'VD: Dạ dạ dày, Dị ứng hải sản...',
+              hintText: 'VD: Dạ dày, Dị ứng hải sản...',
               border: OutlineInputBorder(),
             ),
             onChanged: (val) => _healthCondition = val,
@@ -219,7 +357,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             decoration: BoxDecoration(
               color: Theme.of(context).cardTheme.color,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+              border: Border.all(color: Theme.of(context).primaryColor.withValues(alpha: 0.3)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -279,14 +417,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             onChanged: (val) => setState(() => _weightGoal = val!),
           ),
           const SizedBox(height: 24),
-          const Text('Hạn mức ngân sách tiêu dùng hàng tháng:', style: TextStyle(fontWeight: FontWeight.bold)),
+          Text('Hạn mức ngân sách tiêu dùng hàng tháng:', style: const TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           TextField(
+            controller: _budgetController,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              hintText: '3.000.000 đ',
-              suffixText: 'VNĐ',
+              hintText: _budgetHint,
+              suffixText: _currencyLabel,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onChanged: (val) {
+              _monthlyBudget = double.tryParse(val) ?? 0;
+            },
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                Text(_selectedCurrency == 'VND' ? '🇻🇳' : '🇹🇼', style: const TextStyle(fontSize: 20)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Đang dùng: $_currencyLabel',
+                    style: const TextStyle(color: Colors.amber, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
