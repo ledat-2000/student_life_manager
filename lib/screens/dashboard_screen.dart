@@ -3,6 +3,7 @@ import 'weekly_planner_screen.dart';
 import 'yearly_calendar_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
+import '../services/auth_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({Key? key}) : super(key: key);
@@ -18,9 +19,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService().currentUser;
+    final displayName = user != null && user.displayName.isNotEmpty ? user.displayName : 'Bạn';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chào buổi sáng, Đạt! 👋'),
+        title: Text('Chào buổi sáng, $displayName! 👋'),
         actions: [
           IconButton(
             icon: const Icon(Icons.calendar_month),

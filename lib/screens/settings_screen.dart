@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import 'auth_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({Key? key}) : super(key: key);
+  final VoidCallback? onLoggedOut;
+
+  const SettingsScreen({Key? key, this.onLoggedOut}) : super(key: key);
 
   @override
   _SettingsScreenState createState() => _SettingsScreenState();
@@ -21,9 +25,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Mới: Thời gian phát thông báo trước khung giờ học / Lịch trình quan trọng (phút/giờ)
   String _studySlotReminderLeadTime = '15 phút';
 
+  final AuthService _authService = AuthService();
+
+  void _handleLogout() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Đăng xuất tài khoản'),
+          content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này? Dữ liệu của bạn vẫn được lưu an toàn.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.pop(context); // Đóng dialog
+                _authService.logout();
+                if (widget.onLoggedOut != null) {
+                  widget.onLoggedOut!();
+                } else {
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => AuthScreen(
+                        onLoginSuccess: () {
+                          Navigator.pop(context);
+                        },
+                      ),
+                    ),
+                    (route) => false,
+                  );
+                }
+              },
+              child: const Text('Đăng xuất'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     bool isVietnamese = _selectedLanguage == 'Tiếng Việt 🇻🇳';
+    final user = _authService.currentUser;
 
     return Scaffold(
       appBar: AppBar(
@@ -32,6 +83,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
+          // Section 0: Thông tin Tài khoản Đang đăng nhập
+          if (user != null) ...[
+            Text(
+              isVietnamese ? 'TÀI KHOẢN HIỆN TẠI' : '目前帳號',
+              style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: Theme.of(context).primaryColor,
+                  child: Text(
+                    user.displayName.isNotEmpty ? user.displayName[0].toUpperCase() : 'U',
+                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                title: Text(
+                  user.displayName,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                subtitle: Text('Tài khoản: @${user.username} • Dữ liệu độc lập'),
+                trailing: OutlinedButton.icon(
+                  onPressed: _handleLogout,
+                  icon: const Icon(Icons.logout, size: 16, color: Colors.redAccent),
+                  label: const Text('Đăng xuất', style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.redAccent),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+
           // Section 1: Tùy chỉnh Ngôn ngữ
           Text(
             isVietnamese ? 'NGÔN NGỮ HỆ THỐNG / 語言設定' : '語言設定 / NGÔN NGỮ',
@@ -179,6 +264,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _isCloudSyncEnabled,
             onChanged: (val) => setState(() => _isCloudSyncEnabled = val),
           ),
+          const SizedBox(height: 30),
+
+          // Nút Đăng xuất ở chân trang
+          Center(
+            child: TextButton.icon(
+              onPressed: _handleLogout,
+              icon: const Icon(Icons.logout, color: Colors.redAccent),
+              label: const Text(
+                'Đăng xuất khỏi thiết bị này',
+                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
         ],
       ),
     );
