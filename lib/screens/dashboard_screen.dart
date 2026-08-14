@@ -4,6 +4,7 @@ import 'yearly_calendar_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 import '../services/auth_service.dart';
+import '../services/user_data_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({Key? key}) : super(key: key);
@@ -13,14 +14,15 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // Dữ liệu ban đầu rỗng 100% (0đ) cho người dùng tự cài đặt
-  double _weeklyBudget = 0;
-  double _weeklySpent = 0;
+  final UserDataService _userDataService = UserDataService();
+  final AuthService _authService = AuthService();
 
   @override
   Widget build(BuildContext context) {
-    final user = AuthService().currentUser;
+    final user = _authService.currentUser;
+    final username = user?.username ?? 'guest';
     final displayName = user != null && user.displayName.isNotEmpty ? user.displayName : 'Bạn';
+    final userData = _userDataService.getUserData(username);
 
     return Scaffold(
       appBar: AppBar(
@@ -53,30 +55,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 0. Banner Sự kiện đặc biệt (Nhiều ngày)
-            _buildSpecialEventBanner(context),
+            // 0. Banner Sự kiện đặc biệt (Chỉ hiện khi có sự kiện hoặc hiện hướng dẫn tạo)
+            _buildSpecialEventBanner(context, userData),
             const SizedBox(height: 16),
 
-            // 1. Morning Briefing Card (Các việc quan trọng / Note)
-            _buildMorningBriefingCard(context),
+            // 1. Morning Briefing Card (Bản tin chào mừng)
+            _buildMorningBriefingCard(context, displayName, userData),
             const SizedBox(height: 20),
 
-            // 2. Widget Sức khỏe nhanh (Calo hôm nay)
-            _buildHealthQuickWidget(context),
+            // 2. Widget Sức khỏe nhanh (Calo thực tế)
+            _buildHealthQuickWidget(context, userData),
             const SizedBox(height: 24),
             
-            // 3. Tiêu điểm trong ngày (Timeline / Lịch trình)
-            Text(
-              'Lịch trình hôm nay',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
+            // 3. Tiêu điểm trong ngày (Timeline / Lịch trình thực tế)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Lịch trình hôm nay',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle, color: Colors.greenAccent),
+                  tooltip: 'Thêm lịch trình mới',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const WeeklyPlannerScreen()),
+                    );
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 12),
-            _buildTimelineItem('07:00 - 09:00', 'Học môn Lập trình Web', Icons.school),
-            _buildTimelineItem('13:00 - 17:00', 'Làm part-time tại quán Cafe', Icons.work),
-            _buildTimelineItem('20:00 - 22:00', 'Tự học Flutter', Icons.computer),
+            _buildTimelineSection(context, userData),
             const SizedBox(height: 32),
 
-            // 4. Financial Overview Card (Ngân sách Tuần có nút Edit)
+            // 4. Financial Overview Card (Ngân sách thực tế)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -85,14 +100,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
                 ),
                 TextButton.icon(
-                  onPressed: _showEditBudgetDialog,
+                  onPressed: () => _showEditBudgetDialog(username, userData),
                   icon: const Icon(Icons.edit, size: 16),
-                  label: const Text('Đổi ngân sách'),
+                  label: const Text('Cài ngân sách'),
                 )
               ],
             ),
             const SizedBox(height: 12),
-            _buildFinancialOverviewCard(context),
+            _buildFinancialOverviewCard(context, username, userData),
           ],
         ),
       ),
@@ -110,111 +125,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildHealthQuickWidget(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.orangeAccent.withOpacity(0.3)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.local_fire_department, color: Colors.orangeAccent, size: 28),
-              SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Calo Hôm nay', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                  SizedBox(height: 2),
-                  Text('1.450 / 2.100 kcal', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                ],
-              ),
-            ],
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => OnboardingScreen(
-                    onCompleted: () => Navigator.pop(context),
-                  ),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orangeAccent.withOpacity(0.2),
-              foregroundColor: Colors.orangeAccent,
-              elevation: 0,
-            ),
-            child: const Text('Cài chỉ số', style: TextStyle(fontSize: 12)),
-          )
-        ],
-      ),
-    );
-  }
+  Widget _buildSpecialEventBanner(BuildContext context, UserData userData) {
+    final hasEvent = userData.events.isNotEmpty;
+    final firstEvent = hasEvent ? userData.events.first : null;
 
-  Widget _buildSpecialEventBanner(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.pinkAccent, Colors.deepOrangeAccent],
+        gradient: LinearGradient(
+          colors: hasEvent
+              ? [Colors.pinkAccent, Colors.deepOrangeAccent]
+              : [const Color(0xFF1E293B), const Color(0xFF0F172A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.pinkAccent.withOpacity(0.4),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          )
-        ],
+        border: Border.all(
+          color: hasEvent ? Colors.pinkAccent.withOpacity(0.5) : Colors.white12,
+        ),
+        boxShadow: hasEvent
+            ? [
+                BoxShadow(
+                  color: Colors.pinkAccent.withOpacity(0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                )
+              ]
+            : [],
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
+              color: Colors.white.withOpacity(0.15),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.stars, color: Colors.white, size: 28),
+            child: Icon(
+              hasEvent ? Icons.stars : Icons.event_note,
+              color: Colors.white,
+              size: 28,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 Text(
-                  'SỰ KIỆN ĐANG DIỄN RA (Ngày 2 / 6 ngày)',
-                  style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1),
+                  hasEvent ? 'SỰ KIỆN SẮP TỚI' : 'CHƯA CÓ SỰ KIỆN NÀO',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Kỳ thi Giữa Kỳ 📝',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  hasEvent ? (firstEvent?['title'] ?? 'Sự kiện mới') : 'Nhấp để thêm kỳ thi / sự kiện đầu tiên 📝',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'Thời gian: 15/08 - 20/08/2026',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  hasEvent ? (firstEvent?['date'] ?? 'Chưa cài ngày') : 'Lên lịch để app nhắc nhở bạn trước kỳ thi',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add, color: Colors.white),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const YearlyCalendarScreen()),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMorningBriefingCard(BuildContext context) {
+  Widget _buildMorningBriefingCard(BuildContext context, String displayName, UserData userData) {
+    final countStudy = userData.studySlots.length;
+
     return Card(
       color: Theme.of(context).primaryColor.withOpacity(0.1),
       shape: RoundedRectangleBorder(
@@ -236,18 +237,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
-                    'Bản tin Sáng ☀️',
-                    style: TextStyle(
+                    'Chào $displayName! ☀️',
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'Hôm nay bạn có 1 buổi học (07:00) & 1 ca làm (13:00). Ngân sách còn lại tuần này: 630k.',
-                    style: TextStyle(
+                    countStudy > 0
+                        ? 'Hôm nay bạn có $countStudy lịch trình học/làm. Hãy theo dõi và hoàn thành nhé!'
+                        : 'Không gian cá nhân của bạn hiện chưa có dữ liệu. Hãy bấm [+ Lên lịch tuần] hoặc [Cài ngân sách] bên dưới để bắt đầu điền!',
+                    style: const TextStyle(
                       fontSize: 13,
                       color: Colors.white70,
                     ),
@@ -258,6 +261,115 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildHealthQuickWidget(BuildContext context, UserData userData) {
+    final consumed = userData.calorieConsumed.round();
+    final target = userData.calorieTarget.round();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.orangeAccent.withOpacity(0.3)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_fire_department, color: Colors.orangeAccent, size: 28),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Calo Hôm nay', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  const SizedBox(height: 2),
+                  Text('$consumed / $target kcal', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ],
+              ),
+            ],
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => OnboardingScreen(
+                    onCompleted: () {
+                      setState(() {});
+                      Navigator.pop(context);
+                    },
+                  ),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orangeAccent.withOpacity(0.2),
+              foregroundColor: Colors.orangeAccent,
+              elevation: 0,
+            ),
+            child: const Text('Cài chỉ số', style: TextStyle(fontSize: 12)),
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimelineSection(BuildContext context, UserData userData) {
+    if (userData.studySlots.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardTheme.color,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.calendar_today_outlined, size: 40, color: Colors.white38),
+            const SizedBox(height: 10),
+            const Text(
+              'Chưa có lịch trình cho hôm nay',
+              style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Bấm nút bên dưới để bắt đầu nhập thời khóa biểu & lịch làm của bạn.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white38, fontSize: 12),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const WeeklyPlannerScreen()),
+                );
+              },
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Thêm lịch trình đầu tiên'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                foregroundColor: Colors.black,
+              ),
+            )
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: userData.studySlots.map((slot) {
+        return _buildTimelineItem(
+          slot['time'] ?? '08:00',
+          slot['title'] ?? 'Nội dung học',
+          Icons.school,
+        );
+      }).toList(),
     );
   }
 
@@ -299,9 +411,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildFinancialOverviewCard(BuildContext context) {
-    double remaining = _weeklyBudget - _weeklySpent;
-    double progress = (_weeklySpent / _weeklyBudget).clamp(0.0, 1.0);
+  Widget _buildFinancialOverviewCard(BuildContext context, String username, UserData userData) {
+    double budget = userData.weeklyBudget;
+    double spent = userData.weeklySpent;
+    double remaining = budget - spent;
+    double progress = budget > 0 ? (spent / budget).clamp(0.0, 1.0) : 0.0;
+
+    if (budget == 0) {
+      return Card(
+        color: Theme.of(context).cardTheme.color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: Colors.white12,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            children: [
+              const Icon(Icons.account_balance_wallet_outlined, size: 40, color: Colors.greenAccent),
+              const SizedBox(height: 10),
+              const Text(
+                'Ngân sách tuần chưa được thiết lập (0 đ)',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Nhập số tiền bạn định chi tiêu tuần này để app quản lý giúp bạn.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () => _showEditBudgetDialog(username, userData),
+                icon: const Icon(Icons.edit),
+                label: const Text('Nhập ngân sách tuần này'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).primaryColor,
+                  foregroundColor: Colors.black,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Card(
       color: Theme.of(context).cardTheme.color,
@@ -324,14 +479,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(width: 6),
                 InkWell(
-                  onTap: _showEditBudgetDialog,
+                  onTap: () => _showEditBudgetDialog(username, userData),
                   child: const Icon(Icons.edit, size: 16, color: Colors.greenAccent),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              '${_formatCurrency(_weeklyBudget)} đ',
+              '${_formatCurrency(budget)} đ',
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
@@ -339,7 +494,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            // Progress Bar Ngân sách tuần
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -348,63 +502,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 8,
-                    backgroundColor: Colors.white10,
-                    valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text('Đã dùng ${(progress * 100).round()}% ngân sách tuần', style: const TextStyle(fontSize: 11, color: Colors.white38)),
-                )
-              ],
-            ),
-            const SizedBox(height: 20),
-            // 2 cột ở dưới: Số tiền đã tiêu & Số tiền còn lại trong tuần
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Đã tiêu trong tuần', style: TextStyle(fontSize: 12, color: Colors.white70)),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${_formatCurrency(_weeklySpent)} đ',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.redAccent),
-                        ),
-                      ],
+                    backgroundColor: Colors.white12,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      progress > 0.9 ? Colors.redAccent : Theme.of(context).primaryColor,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.greenAccent.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.greenAccent.withOpacity(0.3)),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Đã tiêu: ${_formatCurrency(spent)} đ',
+                      style: const TextStyle(fontSize: 12, color: Colors.white54),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Còn lại trong tuần', style: TextStyle(fontSize: 12, color: Colors.white70)),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${_formatCurrency(remaining)} đ',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.greenAccent),
-                        ),
-                      ],
+                    Text(
+                      'Còn lại: ${_formatCurrency(remaining)} đ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: remaining < 0 ? Colors.redAccent : Colors.greenAccent,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -414,38 +534,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _showEditBudgetDialog() {
-    final controller = TextEditingController(text: _weeklyBudget.toStringAsFixed(0));
+  void _showEditBudgetDialog(String username, UserData userData) {
+    final controller = TextEditingController(text: userData.weeklyBudget > 0 ? userData.weeklyBudget.round().toString() : '');
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Đổi Ngân sách Tuần này'),
+          title: const Text('Đặt Ngân sách Tuần 💰'),
           content: TextField(
             controller: controller,
             keyboardType: TextInputType.number,
+            autofocus: true,
             decoration: const InputDecoration(
-              labelText: 'Nhập số tiền ngân sách mới (VNĐ)',
-              hintText: 'VD: 1500000',
-              suffixText: 'VNĐ',
+              labelText: 'Số tiền ngân sách',
+              hintText: 'VD: 1000000 hoặc 3000',
+              suffixText: 'đ / NT\$',
+              border: OutlineInputBorder(),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Hủy'),
+            ),
             ElevatedButton(
               onPressed: () {
-                double val = double.tryParse(controller.text) ?? _weeklyBudget;
-                if (val > 0) {
-                  setState(() {
-                    _weeklyBudget = val;
+                final val = double.tryParse(controller.text.trim());
+                if (val != null) {
+                  _userDataService.updateUserData(username, (data) {
+                    data.weeklyBudget = val;
                   });
+                  setState(() {});
                 }
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Đã đổi ngân sách tuần thành: ${_formatCurrency(_weeklyBudget)} đ')),
-                );
               },
-              child: const Text('Lưu thay đổi'),
+              child: const Text('Lưu'),
             ),
           ],
         );
@@ -453,7 +576,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  String _formatCurrency(double val) {
-    return val.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.');
+  String _formatCurrency(double amount) {
+    return amount.toStringAsFixed(0).replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+          (Match m) => '${m[1]}.',
+        );
   }
 }
