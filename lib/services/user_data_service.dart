@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class UserData {
   final String username;
@@ -52,7 +54,6 @@ class UserData {
         focusHistory = focusHistory ?? [],
         events = events ?? [];
 
-  // Tạo kho dữ liệu trắng tinh cho tài khoản mới
   factory UserData.createBlank(String username) {
     return UserData(
       username: username,
@@ -81,6 +82,46 @@ class UserData {
       events: [],
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'username': username,
+        'weeklyBudget': weeklyBudget,
+        'weeklySpent': weeklySpent,
+        'incomeSources': incomeSources,
+        'transactionHistory': transactionHistory,
+        'savingsGoals': savingsGoals,
+        'subscriptions': subscriptions,
+        'calorieTarget': calorieTarget,
+        'calorieConsumed': calorieConsumed,
+        'calorieBurned': calorieBurned,
+        'waterTargetMl': waterTargetMl,
+        'waterConsumedMl': waterConsumedMl,
+        'mealLogs': mealLogs,
+        'studySlots': studySlots,
+        'focusHistory': focusHistory,
+        'events': events,
+      };
+
+  factory UserData.fromJson(Map<String, dynamic> json) {
+    return UserData(
+      username: json['username'] as String? ?? 'guest',
+      weeklyBudget: (json['weeklyBudget'] as num?)?.toDouble() ?? 0,
+      weeklySpent: (json['weeklySpent'] as num?)?.toDouble() ?? 0,
+      incomeSources: (json['incomeSources'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+      transactionHistory: (json['transactionHistory'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+      savingsGoals: (json['savingsGoals'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+      subscriptions: (json['subscriptions'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+      calorieTarget: (json['calorieTarget'] as num?)?.toDouble() ?? 2000,
+      calorieConsumed: (json['calorieConsumed'] as num?)?.toDouble() ?? 0,
+      calorieBurned: (json['calorieBurned'] as num?)?.toDouble() ?? 0,
+      waterTargetMl: (json['waterTargetMl'] as num?)?.toDouble() ?? 2000,
+      waterConsumedMl: (json['waterConsumedMl'] as num?)?.toDouble() ?? 0,
+      mealLogs: (json['mealLogs'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+      studySlots: (json['studySlots'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+      focusHistory: (json['focusHistory'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+      events: (json['events'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [],
+    );
+  }
 }
 
 class UserDataService extends ChangeNotifier {
@@ -93,13 +134,39 @@ class UserDataService extends ChangeNotifier {
   UserData getUserData(String username) {
     if (!_userStores.containsKey(username)) {
       _userStores[username] = UserData.createBlank(username);
+      _loadFromDisk(username);
     }
     return _userStores[username]!;
+  }
+
+  Future<void> _loadFromDisk(String username) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('user_data_$username');
+      if (raw != null && raw.isNotEmpty) {
+        final Map<String, dynamic> json = jsonDecode(raw);
+        _userStores[username] = UserData.fromJson(json);
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Lỗi nạp dữ liệu user $username: $e');
+    }
+  }
+
+  Future<void> saveToDisk(String username) async {
+    try {
+      final data = getUserData(username);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_data_$username', jsonEncode(data.toJson()));
+    } catch (e) {
+      debugPrint('Lỗi lưu dữ liệu user $username: $e');
+    }
   }
 
   void updateUserData(String username, void Function(UserData data) updater) {
     final data = getUserData(username);
     updater(data);
+    saveToDisk(username);
     notifyListeners();
   }
 }
