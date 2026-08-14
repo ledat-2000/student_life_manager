@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class UserModel {
   final String username;
@@ -40,9 +41,62 @@ class AuthService extends ChangeNotifier {
 
   UserModel? _currentUser;
   final Map<String, UserModel> _users = {};
+  bool _isInitialized = false;
 
   UserModel? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
+  bool get isInitialized => _isInitialized;
+
+  // Khởi tạo & Tự động khôi phục phiên đăng nhập từ LocalStorage
+  Future<void> init() async {
+    if (_isInitialized) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // 1. Nạp danh sách tất cả tài khoản đã đăng ký
+      final usersRaw = prefs.getString('saved_users_map');
+      if (usersRaw != null && usersRaw.isNotEmpty) {
+        final Map<String, dynamic> decoded = jsonDecode(usersRaw);
+        decoded.forEach((key, value) {
+          _users[key] = UserModel.fromJson(Map<String, dynamic>.from(value));
+        });
+      }
+
+      // 2. Nạp tên tài khoản đang duy trì đăng nhập (Auto-Login)
+      final activeUser = prefs.getString('active_logged_in_username');
+      if (activeUser != null && _users.containsKey(activeUser)) {
+        _currentUser = _users[activeUser];
+      }
+    } catch (e) {
+      debugPrint('Lỗi khôi phục phiên đăng nhập: $e');
+    } finally {
+      _isInitialized = true;
+      notifyListeners();
+    }
+  }
+
+  // Lưu phiên đăng nhập & danh sách người dùng vào ổ đĩa/bộ nhớ trình duyệt
+  Future<void> _saveState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // Lưu danh sách tài khoản
+      final Map<String, dynamic> usersJsonMap = {};
+      _users.forEach((key, value) {
+        usersJsonMap[key] = value.toJson();
+      });
+      await prefs.setString('saved_users_map', jsonEncode(usersJsonMap));
+
+      // Lưu tài khoản đang đăng nhập
+      if (_currentUser != null) {
+        await prefs.setString('active_logged_in_username', _currentUser!.username);
+      } else {
+        await prefs.remove('active_logged_in_username');
+      }
+    } catch (e) {
+      debugPrint('Lỗi ghi nhớ phiên đăng nhập: $e');
+    }
+  }
 
   // Đăng ký tài khoản mới với dữ liệu trắng
   Future<String?> register(String username, String password) async {
@@ -72,6 +126,7 @@ class AuthService extends ChangeNotifier {
 
     _users[cleanUser] = newUser;
     _currentUser = newUser;
+    await _saveState();
     notifyListeners();
     return null; // Thành công
   }
@@ -97,20 +152,23 @@ class AuthService extends ChangeNotifier {
     }
 
     _currentUser = user;
+    await _saveState();
     notifyListeners();
     return null; // Thành công
   }
 
-  // Đăng xuất
-  void logout() {
+  // Đăng xuất (Chỉ khi bấm nút này mới xóa phiên đăng nhập)
+  Future<void> logout() async {
     _currentUser = null;
+    await _saveState();
     notifyListeners();
   }
 
   // Đánh dấu đã hoàn thành Onboarding
-  void setOnboarded(bool val) {
+  Future<void> setOnboarded(bool val) async {
     if (_currentUser != null) {
       _currentUser!.isOnboarded = val;
+      await _saveState();
       notifyListeners();
     }
   }

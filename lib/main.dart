@@ -5,8 +5,11 @@ import 'screens/wallet_screen.dart';
 import 'screens/study_screen.dart';
 import 'screens/health_screen.dart';
 import 'screens/auth_screen.dart';
+import 'services/auth_service.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AuthService().init();
   runApp(const StudentLifeManagerApp());
 }
 
@@ -19,17 +22,58 @@ class StudentLifeManagerApp extends StatelessWidget {
       title: 'Student Life Manager',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      // LUÔN LUÔN BẮT ĐẦU BẰNG MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ
-      home: Builder(
-        builder: (context) => AuthScreen(
-          onLoginSuccess: () {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const MainNavigator()),
-            );
-          },
+      home: const RootGate(),
+    );
+  }
+}
+
+class RootGate extends StatefulWidget {
+  const RootGate({Key? key}) : super(key: key);
+
+  @override
+  _RootGateState createState() => _RootGateState();
+}
+
+class _RootGateState extends State<RootGate> {
+  final AuthService _authService = AuthService();
+
+  @override
+  void initState() {
+    super.initState();
+    _authService.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    _authService.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Nếu chưa khởi tạo xong -> Hiện màn hình chờ ngắn
+    if (!_authService.isInitialized) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: Colors.greenAccent),
         ),
-      ),
+      );
+    }
+
+    // Nếu đã đăng nhập (Auto-Login từ bộ nhớ) -> Vào luôn trang chính
+    if (_authService.isLoggedIn) {
+      return const MainNavigator();
+    }
+
+    // Nếu chưa đăng nhập hoặc đã đăng xuất -> Mở màn hình Đăng nhập / Đăng ký
+    return AuthScreen(
+      onLoginSuccess: () {
+        setState(() {});
+      },
     );
   }
 }

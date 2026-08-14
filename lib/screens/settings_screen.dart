@@ -47,21 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: () {
                 Navigator.pop(context); // Đóng dialog
                 _authService.logout();
-                if (widget.onLoggedOut != null) {
-                  widget.onLoggedOut!();
-                } else {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AuthScreen(
-                        onLoginSuccess: () {
-                          Navigator.pop(context);
-                        },
-                      ),
-                    ),
-                    (route) => false,
-                  );
-                }
+                Navigator.of(context).popUntil((route) => route.isFirst);
               },
               child: const Text('Đăng xuất'),
             ),
