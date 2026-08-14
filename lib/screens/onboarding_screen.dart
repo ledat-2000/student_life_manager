@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../utils/health_calculator.dart';
+import '../main.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onCompleted;
@@ -46,8 +47,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         curve: Curves.easeInOut,
       );
     } else {
-      // Hoàn thành Onboarding -> về MainNavigator
+      // Gọi callback để đánh dấu onboarded
       widget.onCompleted();
+      // Navigate trực tiếp từ context của OnboardingScreen (LUÔN LUÔN HỢP LỆ)
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const MainNavigator()),
+        (route) => false,
+      );
     }
   }
 

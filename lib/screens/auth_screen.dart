@@ -67,15 +67,10 @@ class _AuthScreenState extends State<AuthScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (ctx) => OnboardingScreen(
+            builder: (_) => OnboardingScreen(
               onCompleted: () {
                 _authService.setOnboarded(true);
-                // Navigate trực tiếp về MainNavigator từ context của OnboardingScreen
-                Navigator.pushAndRemoveUntil(
-                  ctx,
-                  MaterialPageRoute(builder: (_) => const MainNavigator()),
-                  (route) => false,
-                );
+                // Navigation do OnboardingScreen tự xử lý
               },
             ),
           ),
