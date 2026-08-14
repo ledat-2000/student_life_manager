@@ -13,9 +13,9 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // State Ngân sách Tuần có thể điều chỉnh con số theo ý thích
-  double _weeklyBudget = 1050000;
-  double _weeklySpent = 420000;
+  // Dữ liệu ban đầu rỗng 100% (0đ) cho người dùng tự cài đặt
+  double _weeklyBudget = 0;
+  double _weeklySpent = 0;
 
   @override
   Widget build(BuildContext context) {

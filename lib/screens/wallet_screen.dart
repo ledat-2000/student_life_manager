@@ -8,64 +8,16 @@ class WalletScreen extends StatefulWidget {
 }
 
 class _WalletScreenState extends State<WalletScreen> {
-  // Mock State dữ liệu có thể Thêm/Sửa/Xóa
-  double _totalIncome = 4500000;
-  double _totalExpense = 1200000;
-  double _weeklyBudget = 1050000;
-  double _weeklySpent = 420000;
+  // Dữ liệu ban đầu trắng 100% cho người dùng tự nhập
+  double _totalIncome = 0;
+  double _totalExpense = 0;
+  double _weeklyBudget = 0;
+  double _weeklySpent = 0;
 
-  final List<Map<String, dynamic>> _savingsGoals = [
-    {
-      'title': 'Mua Laptop mới 💻',
-      'current': 9000000.0,
-      'target': 15000000.0,
-    },
-  ];
-
-  final List<Map<String, dynamic>> _subscriptions = [
-    {
-      'name': 'ChatGPT Plus AI',
-      'price': '450.000 đ/tháng',
-      'daysLeft': 'Còn 3 ngày gia hạn',
-      'icon': Icons.smart_toy,
-      'color': Colors.greenAccent,
-    },
-    {
-      'name': 'Netflix Student',
-      'price': '70.000 đ/tháng',
-      'daysLeft': 'Còn 12 ngày gia hạn',
-      'icon': Icons.movie,
-      'color': Colors.redAccent,
-    },
-    {
-      'name': 'CapCut Pro',
-      'price': '110.000 đ/tháng',
-      'daysLeft': 'Còn 20 ngày gia hạn',
-      'icon': Icons.video_camera_back,
-      'color': Colors.purpleAccent,
-    },
-  ];
-
-  final List<Map<String, dynamic>> _incomeSources = [
-    {'name': 'Trợ cấp gia đình', 'amount': '3.000.000 đ', 'icon': Icons.family_restroom, 'color': Colors.greenAccent},
-    {'name': 'Công việc 1 (Quán Cafe)', 'amount': '1.200.000 đ', 'icon': Icons.coffee, 'color': Colors.tealAccent},
-    {'name': 'Công việc 2 (Gia sư)', 'amount': '300.000 đ', 'icon': Icons.menu_book, 'color': Colors.lightGreenAccent},
-  ];
-
-  final List<Map<String, dynamic>> _transactionHistory = [
-    {
-      'title': 'Trích tiền mua Laptop mới',
-      'amount': '-500.000 đ',
-      'time': 'Hôm qua 18:30',
-      'isIncome': false,
-    },
-    {
-      'title': 'Lương làm part-time Quán Cafe',
-      'amount': '+1.200.000 đ',
-      'time': '01/08/2026',
-      'isIncome': true,
-    },
-  ];
+  final List<Map<String, dynamic>> _savingsGoals = [];
+  final List<Map<String, dynamic>> _subscriptions = [];
+  final List<Map<String, dynamic>> _incomeSources = [];
+  final List<Map<String, dynamic>> _transactionHistory = [];
 
   @override
   Widget build(BuildContext context) {

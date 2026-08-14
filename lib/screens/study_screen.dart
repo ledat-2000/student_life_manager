@@ -8,33 +8,11 @@ class StudyScreen extends StatefulWidget {
 }
 
 class _StudyScreenState extends State<StudyScreen> {
-  // Mock data cho thời khóa biểu
-  final List<Map<String, String>> _timetable = [
-    {'day': 'Thứ 2', 'time': '07:00 - 09:30', 'subject': 'Lập trình Web', 'room': 'Phòng 302-A'},
-    {'day': 'Thứ 4', 'time': '13:00 - 15:30', 'subject': 'Cơ sở Dữ liệu', 'room': 'Phòng 104-B'},
-  ];
+  // Dữ liệu thời khóa biểu ban đầu rỗng 100% cho người dùng tự nhập
+  final List<Map<String, String>> _timetable = [];
 
-  // Danh sách Khung giờ & Ghi chú quan trọng trong ngày (Có hẹn giờ thông báo)
-  final List<Map<String, dynamic>> _importantTimeSlotsToday = [
-    {
-      'timeSlot': '07:00 - 09:30',
-      'title': 'Kiểm tra 15p môn Lập trình Web',
-      'note': 'Nhớ mang máy tính cá nhân và sạc dự phòng',
-      'isNotifyEnabled': true,
-    },
-    {
-      'timeSlot': '14:00 - 16:00',
-      'title': 'Họp nhóm Đồ án Tốt nghiệp',
-      'note': 'Phân chia lại công việc module Backend',
-      'isNotifyEnabled': true,
-    },
-    {
-      'timeSlot': '19:30 - 21:00',
-      'title': 'Nộp bài tập lớn Cơ sở Dữ liệu',
-      'note': 'Hạn cuối trên cổng thông tin trường',
-      'isNotifyEnabled': true,
-    },
-  ];
+  // Danh sách Khung giờ & Ghi chú quan trọng trong ngày (Khởi tạo rỗng)
+  final List<Map<String, dynamic>> _importantTimeSlotsToday = [];
 
   @override
   Widget build(BuildContext context) {
